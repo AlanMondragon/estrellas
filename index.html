@@ -132,6 +132,39 @@
       font-size: clamp(.95rem, 3.8vw, 1.1rem)
     }
 
+    #proposal {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: .8rem;
+      width: 100%;
+      padding-top: 1rem;
+      border-top: 1px solid rgba(255, 143, 199, .45)
+    }
+
+    #proposal h2 {
+      margin: 0;
+      font: 400 clamp(2rem, 8vw, 3rem)/1.1 var(--script);
+      color: var(--rose);
+      padding: .35rem .8rem;
+      border-radius: 99px;
+      background: rgba(11, 8, 36, .92);
+      text-shadow: 0 0 18px rgba(255, 143, 199, .5)
+    }
+
+    #proposal img {
+      width: min(100%, 22rem);
+      max-height: 32vh;
+      object-fit: contain;
+      border-radius: 12px
+    }
+
+    #answer {
+      margin: 0;
+      color: var(--gold);
+      font-weight: 700
+    }
+
     button {
       font: 700 1rem var(--body);
       color: var(--sky);
@@ -188,6 +221,13 @@
     <h1 id="title"></h1>
     <p id="text"></p>
     <p id="hint"></p><button id="btn" type="button"></button>
+    <button id="proposal-trigger" type="button" hidden>Abrir mi sorpresa ✨</button>
+    <section id="proposal" hidden aria-live="polite">
+      <h2>¿Te quieres casar conmigo?</h2>
+      <img src="casar.jpg" alt="Una imagen especial para la propuesta">
+      <button id="yes" type="button">¡Sí, quiero! 💖</button>
+      <p id="answer" hidden>¡Dijiste que sí! Te amo, mi estrellita 💖</p>
+    </section>
   </main>
   <script>
     const heart = [[0, -.5], [.22, -.78], [.55, -.86], [.85, -.7], [1, -.38], [.92, -.03], [.65, .3], [.32, .62], [0, .95],
@@ -245,7 +285,9 @@
     document.addEventListener('keydown', startMusic);
     startMusic();
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let W, H, got = new Set(), prog2 = 0, solved = false, drag = null, holding = false, last = performance.now(), i = 0, start = performance.now(), warp = 0, busy = false, hearts = [];
+    let W, H, got = new Set(), prog2 = 0, solved = false, drag = null, holding = false, last = performance.now(), i = 0, start = performance.now(), warp = 0, busy = false, hearts = [], confetti = [];
+    const proposalStars = [[.08, .12], [.92, .12], [.08, .82], [.92, .82], [.08, .48]];
+    const foundProposalStars = new Set();
     const stars = [...Array(320)].map(() => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() * .95 + .05, s: Math.random() }));
     function size() { const d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0) }
     addEventListener('resize', size); size();
@@ -258,10 +300,44 @@
     function burst(x, y, n) { for (let k = 0; k < n; k++)hearts.push({ x, y, vx: (Math.random() - .5) * (n > 20 ? 7 : 2), vy: (Math.random() - .7) * (n > 20 ? 6 : 3), a: 1, s: 12 + Math.random() * 16 }) }
     function geo() { const top = panel.offsetTop, cy = Math.max(top / 2 + 8, 70), R = Math.max(Math.min(W * .4, top * .4, 300), 50); return { top, cx: W / 2, cy, R } }
     function points() { const s = scenes[i], { cx, cy, R } = geo(); return s.p.map(([x, y], k) => { if (s.river && k > 3) { x -= .8 * prog2; y -= .75 * prog2 } return [cx + x * R, cy + y * R] }) }
+    function proposalPoints() { const { top } = geo(); return proposalStars.map(([x, y]) => [W * x, 28 + Math.max(1, top - 56) * y]) }
+    function maybeShowProposal() {
+      if (i !== scenes.length - 1 || !solved || foundProposalStars.size !== proposalStars.length || !$('proposal').hidden) return;
+      $('proposal-trigger').hidden = false;
+      requestAnimationFrame(() => panel.scrollTo({ top: panel.scrollHeight, behavior: still ? 'auto' : 'smooth' }));
+      burst(W / 2, H / 2, 70);
+    }
+    function collectProposalStar(x, y) {
+      const P = proposalPoints();
+      const nearest = P.map(([sx, sy], k) => ({ k, d: Math.hypot(sx - x, sy - y) }))
+        .filter(({ k }) => i >= k && !foundProposalStars.has(k))
+        .sort((a, b) => a.d - b.d)[0];
+      if (!nearest || nearest.d > 22) return false;
+      foundProposalStars.add(nearest.k);
+      burst(P[nearest.k][0], P[nearest.k][1], 12);
+      maybeShowProposal();
+      return true;
+    }
+    function celebrate() {
+      const colors = ['#ff8fc7', '#ffe3a8', '#cdb9e8', '#ffffff'];
+      for (let k = 0; k < 120; k++) confetti.push({
+        x: W / 2 + (Math.random() - .5) * W * .6,
+        y: H * .42 + (Math.random() - .5) * H * .12,
+        vx: (Math.random() - .5) * 7,
+        vy: -Math.random() * 5 - 2,
+        angle: Math.random() * Math.PI,
+        spin: (Math.random() - .5) * .2,
+        a: 1,
+        color: colors[k % colors.length],
+        size: 3 + Math.random() * 5
+      });
+      burst(W / 2, H * .42, 90);
+    }
     function win() {
       const s = scenes[i]; solved = true; holding = false; drag = null; $('hint').hidden = true; btn.hidden = false;
       if (s.river) { prog2 = 1; $('title').textContent = '¡Se encontraron!'; $('text').textContent = s.text.replace(/^.*?Así somos/, 'Así somos'); const P = points(); burst((P[0][0] + P[4][0]) / 2, (P[0][1] + P[4][1]) / 2, 18) }
       if (s.final) { $('title').textContent = s.title; $('text').textContent = s.text; const g = geo(); burst(g.cx, g.cy, 70) }
+      maybeShowProposal();
     }
     function tap(k) {
       const g = scenes[i].game; if (got.has(k)) return; got.add(k); $('text').textContent = g.msgs[got.size - 1];
@@ -274,9 +350,20 @@
       changeMusic(next === scenes.length - 1 ? 'hearbeat.mp3' : 'cancion.mp3');
       setTimeout(() => { i = (i + 1) % scenes.length; hearts = []; show(); panel.classList.remove('fade'); busy = false }, still ? 200 : 1400)
     };
+    $('proposal-trigger').onclick = () => {
+      $('proposal-trigger').hidden = true;
+      $('proposal').hidden = false;
+      requestAnimationFrame(() => panel.scrollTo({ top: panel.scrollHeight, behavior: still ? 'auto' : 'smooth' }));
+    };
+    $('yes').onclick = () => {
+      $('yes').hidden = true;
+      $('answer').hidden = false;
+      celebrate();
+    };
     cv.addEventListener('pointerdown', e => {
       const x = e.clientX, y = e.clientY, g = scenes[i].game;
       if (busy) return;
+      if (collectProposalStar(x, y)) return;
       if (solved) { burst(x, y, 8); return }
       cv.setPointerCapture(e.pointerId);
       const P = points(), d = k => Math.hypot(P[k][0] - x, P[k][1] - y);
@@ -340,8 +427,23 @@
         c.restore();
         if (s.final && solved && !still && Math.random() < .12) hearts.push({ x: Math.random() * W, y: top + 20, vx: (Math.random() - .5) * .5, vy: -.6 - Math.random(), a: 1, s: 10 + Math.random() * 14 });
       } else { planet(cx, cy, R * .12, vis * .8) }
+      proposalPoints().forEach(([x, y], k) => {
+        if (i < k || foundProposalStars.has(k)) return;
+        const pulse = still ? .8 : .65 + Math.sin(now / 260 + k) * .15;
+        c.save();
+        glow(x, y, 22, `rgba(255,143,199,${pulse * .55})`);
+        c.globalAlpha = pulse;
+        c.fillStyle = '#ff8fc7'; c.font = '24px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('★', x, y);
+        c.restore();
+      });
       hearts = hearts.filter(h => h.a > 0);
       for (const h of hearts) { h.x += h.vx; h.y += h.vy; h.a -= .006; c.globalAlpha = Math.max(0, h.a); c.fillStyle = '#ff8fc7'; c.font = h.s + 'px serif'; c.fillText('♥︎', h.x, h.y) }
+      confetti = confetti.filter(p => p.a > 0 && p.y < H + 20);
+      for (const p of confetti) {
+        p.x += p.vx; p.y += p.vy; p.vy += .12; p.angle += p.spin; p.a -= .006;
+        c.save(); c.globalAlpha = Math.max(0, p.a); c.translate(p.x, p.y); c.rotate(p.angle);
+        c.fillStyle = p.color; c.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * .65); c.restore();
+      }
       c.globalAlpha = 1; requestAnimationFrame(frame)
     }
     show(); requestAnimationFrame(frame);
