@@ -1,0 +1,352 @@
+<!doctype html>
+<html>
+
+<head>
+  <meta charset=utf8>
+  <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <style>
+    :root {
+      color-scheme: light;
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px)
+    }
+
+    html {
+      scroll-padding-top: env(safe-area-inset-top, 0px)
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font: 14px -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #fff;
+      color: #000
+    }
+
+    img {
+      max-width: 100%
+    }
+
+    [hidden]:not([hidden=until-found i]) {
+      display: none !important
+    }
+  </style>
+</head>
+
+<body>
+  <title>Nuestro viaje estelar</title>
+  <meta name="claude:viewport-fit-sides" content="cover">
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Quicksand:wght@500;700&display=swap">
+  <style>
+    /* Cielo a pantalla completa; constelación arriba, carta abajo */
+    :root {
+      --sky: #0b0824;
+      --ink: #fdf1fa;
+      --soft: #cdb9e8;
+      --rose: #ff8fc7;
+      --gold: #ffe3a8;
+      --script: "Great Vibes", cursive;
+      --body: "Quicksand", system-ui, sans-serif;
+      color-scheme: dark
+    }
+
+    html,
+    body {
+      height: 100%
+    }
+
+    body {
+      background: var(--sky);
+      color: var(--ink);
+      font-family: var(--body);
+      overflow: hidden
+    }
+
+    canvas {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block
+    }
+
+    #panel {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: .7rem;
+      padding-block: 1rem calc(1.4rem + env(safe-area-inset-bottom, 0px));
+      padding-left: max(16px, env(safe-area-inset-left, 0px));
+      padding-right: max(16px, env(safe-area-inset-right, 0px));
+      background: linear-gradient(transparent, rgba(11, 8, 36, .85) 30%);
+      transition: opacity .6s;
+      max-height: 60%;
+      overflow-y: auto
+    }
+
+    #panel.fade {
+      opacity: 0;
+      pointer-events: none
+    }
+
+    #name {
+      margin: 0;
+      font-size: .72rem;
+      font-weight: 700;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: var(--gold)
+    }
+
+    h1 {
+      margin: 0;
+      font: 400 clamp(2.3rem, 9vw, 3.6rem)/1.1 var(--script);
+      color: var(--rose);
+      text-wrap: balance;
+      text-shadow: 0 0 18px rgba(255, 143, 199, .5)
+    }
+
+    #hint {
+      margin: 0;
+      font-weight: 700;
+      font-size: .95rem;
+      color: var(--gold)
+    }
+
+    #text {
+      min-height: 4.7em;
+      margin: 0;
+      max-width: 34rem;
+      line-height: 1.55;
+      font-size: clamp(.95rem, 3.8vw, 1.1rem)
+    }
+
+    button {
+      font: 700 1rem var(--body);
+      color: var(--sky);
+      background: var(--rose);
+      border: 0;
+      border-radius: 99px;
+      padding: .75rem 1.7rem;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(255, 143, 199, .55)
+    }
+
+    button:focus-visible {
+      outline: 3px solid var(--gold);
+      outline-offset: 3px
+    }
+
+    #audio-control {
+      position: fixed;
+      z-index: 3;
+      top: max(12px, env(safe-area-inset-top, 0px));
+      right: max(12px, env(safe-area-inset-right, 0px));
+      display: flex;
+      align-items: center;
+      gap: .45rem;
+      padding: .4rem .65rem;
+      border: 1px solid rgba(205, 185, 232, .25);
+      border-radius: 99px;
+      background: rgba(11, 8, 36, .72);
+      backdrop-filter: blur(8px);
+      color: var(--soft);
+      font-size: .85rem
+    }
+
+    #volume {
+      width: 76px;
+      margin: 0;
+      accent-color: var(--rose);
+      cursor: pointer
+    }
+
+    #volume:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 3px
+    }
+  </style>
+  <canvas id="sky" aria-label="Cielo con constelaciones"></canvas>
+  <audio id="music" src="cancion.mp3" loop preload="auto"></audio>
+  <div id="audio-control">
+    <label for="volume">♪</label>
+    <input id="volume" type="range" min="0" max="1" step="0.01" value="0.06" aria-label="Volumen de la música">
+  </div>
+  <main id="panel" aria-live="polite">
+    <p id="name"></p>
+    <h1 id="title"></h1>
+    <p id="text"></p>
+    <p id="hint"></p><button id="btn" type="button"></button>
+  </main>
+  <script>
+    const heart = [[0, -.5], [.22, -.78], [.55, -.86], [.85, -.7], [1, -.38], [.92, -.03], [.65, .3], [.32, .62], [0, .95],
+    [-.32, .62], [-.65, .3], [-.92, -.03], [-1, -.38], [-.85, -.7], [-.55, -.86], [-.22, -.78]];
+    const path = n => [...Array(n - 1)].map((_, i) => [i, i + 1]);
+    const scenes = [
+      { name: "Despegue", title: "Hola, mi amor", text: "Hoy te invito a un viaje por las estrellas. Abrochate el cinturón, agarrate fuerte de mi mano y preparate, porque cada parada tiene un pedacito de mi corazón.", btn: "Despegar", p: [], l: [] },
+      {
+        name: "Primera parada · Casiopea", title: "La reina del cielo", text: "Dicen que Casiopea era una reina orgullosa de su belleza. Pobrecita, no te conocía. Con esos ojitos y esa sonrisa le ganás a cualquier reina, y hasta las estrellas se ponen celosas cuando te reís.", btn: "Seguir volando",
+        game: { type: "tap", ids: [0, 1, 2, 3, 4], hint: "Tocá las estrellas que brillan", msgs: ["Tus ojitos, que brillan más que todo este cielo.", "Tu sonrisa, que me arregla cualquier día.", "Tu voz, mi canción favorita en todo el universo.", "Tu forma de amarme, tan tierna y tan tuya.", "Ta amo mi estrellita preciosa"] },
+        p: [[-1, -.35], [-.5, .3], [0, -.05], [.45, .45], [1, -.3]], l: path(5)
+      },
+      {
+        name: "Segunda parada · Orión", title: "Tres estrellitas, tres deseos", text: "En el cinturón de Orión pedí tres deseos: abrazarte hasta que se nos olvide la hora, llenarte de besitos y verte feliz todos los días de mi vida. Sí, soy así de cursi, y es culpa tuya.", btn: "Seguir volando",
+        game: { type: "tap", intro: "En el cinturón de Orión escondí tres deseos para nosotros. Descubrilos de a uno, mi vida.", ids: [2, 3, 4], hint: "Tocá las tres estrellas del cinturón", msgs: ["Primer deseo: abrazarte hasta que se nos olvide la hora.", "Segundo deseo: llenarte de besitos, uno por cada estrella.", "Tercer deseo: verte feliz todos los días de mi vida."] },
+        p: [[-.55, -.9], [.5, -.75], [-.25, -.08], [0, 0], [.25, .08], [-.5, .85], [.6, .9]], l: [[0, 2], [1, 4], [2, 3], [3, 4], [2, 5], [4, 6], [0, 1]]
+      },
+      {
+        name: "Tercera parada · Lira y Águila", title: "Ni la Vía Láctea puede", text: "Cuenta una leyenda que dos enamorados, las estrellas Vega y Altair, viven separados por un río de estrellas y aun así se siguen eligiendo. Así somos nosotros: no importa la distancia, mi corazón duerme abrazadito al tuyo.", btn: "Una parada más", river: true,
+        game: { type: "drag", hint: "Arrastrá la estrella que late hasta la otra", intro: "Cuenta una leyenda que Vega y Altair son dos enamorados separados por un río de estrellas. Ayudalos a encontrarse." },
+        p: [[-.75, -.65], [-.95, -.35], [-.65, -.2], [-.45, -.5], [.7, .45], [.45, .75], [.95, .2], [.95, .75]], l: [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [4, 6], [4, 7]], big: [0, 4]
+      },
+      { name: "Última parada · Nuestra constelación", title: "Te amo", text: "Reconoces este lugar, mi estrellita preciosa. Eres mi estrella favorita porque eres la que mas brilla, Mi felicidad, mi lugar bonito en todo el universo. Te amo hoy, mañana y hasta que se apague la última estrellita. Y después también.", btn: "Volver a viajar", game: { type: "hold", hint: "Mantené apretado el corazón", intro: "LLegamos corazoncito este no fue nuestro inicio, pero se podria decir que aqui comenzo todo. Para encenderla necesita tu toque.", title: "Un último secreto" }, p: heart, l: [...path(16), [15, 0]], final: true }];
+
+    const cv = document.getElementById('sky'), c = cv.getContext('2d'), panel = document.getElementById('panel'), btn = document.getElementById('btn');
+    const music = document.getElementById('music'), volume = document.getElementById('volume');
+    let currentTrack = 'cancion.mp3';
+    music.volume = Number(volume.value);
+    function stopMusicStartListeners() {
+      document.removeEventListener('pointerdown', startMusic);
+      document.removeEventListener('keydown', startMusic);
+    }
+    function startMusic() {
+      music.play().then(() => {
+        stopMusicStartListeners();
+      }).catch(error => {
+        if (error.name !== 'NotAllowedError') {
+          stopMusicStartListeners();
+          console.error(`No se pudo reproducir ${currentTrack}:`, error);
+        }
+      });
+    }
+    function changeMusic(track) {
+      if (track === currentTrack) return;
+      currentTrack = track;
+      music.pause();
+      music.src = track;
+      music.load();
+      document.addEventListener('pointerdown', startMusic);
+      document.addEventListener('keydown', startMusic);
+      startMusic();
+    }
+    volume.addEventListener('input', () => { music.volume = Number(volume.value) });
+    document.addEventListener('pointerdown', startMusic);
+    document.addEventListener('keydown', startMusic);
+    startMusic();
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let W, H, got = new Set(), prog2 = 0, solved = false, drag = null, holding = false, last = performance.now(), i = 0, start = performance.now(), warp = 0, busy = false, hearts = [];
+    const stars = [...Array(320)].map(() => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() * .95 + .05, s: Math.random() }));
+    function size() { const d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0) }
+    addEventListener('resize', size); size();
+    const $ = id => document.getElementById(id);
+    function show() {
+      const s = scenes[i], g = s.game; got = new Set(); prog2 = 0; solved = !g; drag = null; holding = false;
+      $('name').textContent = s.name; $('title').textContent = g && g.title || s.title; $('text').textContent = g && g.intro || s.text;
+      $('hint').textContent = g ? g.hint : ''; $('hint').hidden = !g; btn.textContent = s.btn; btn.hidden = !!g; panel.scrollTop = 0; start = performance.now()
+    }
+    function burst(x, y, n) { for (let k = 0; k < n; k++)hearts.push({ x, y, vx: (Math.random() - .5) * (n > 20 ? 7 : 2), vy: (Math.random() - .7) * (n > 20 ? 6 : 3), a: 1, s: 12 + Math.random() * 16 }) }
+    function geo() { const top = panel.offsetTop, cy = Math.max(top / 2 + 8, 70), R = Math.max(Math.min(W * .4, top * .4, 300), 50); return { top, cx: W / 2, cy, R } }
+    function points() { const s = scenes[i], { cx, cy, R } = geo(); return s.p.map(([x, y], k) => { if (s.river && k > 3) { x -= .8 * prog2; y -= .75 * prog2 } return [cx + x * R, cy + y * R] }) }
+    function win() {
+      const s = scenes[i]; solved = true; holding = false; drag = null; $('hint').hidden = true; btn.hidden = false;
+      if (s.river) { prog2 = 1; $('title').textContent = '¡Se encontraron!'; $('text').textContent = s.text.replace(/^.*?Así somos/, 'Así somos'); const P = points(); burst((P[0][0] + P[4][0]) / 2, (P[0][1] + P[4][1]) / 2, 18) }
+      if (s.final) { $('title').textContent = s.title; $('text').textContent = s.text; const g = geo(); burst(g.cx, g.cy, 70) }
+    }
+    function tap(k) {
+      const g = scenes[i].game; if (got.has(k)) return; got.add(k); $('text').textContent = g.msgs[got.size - 1];
+      const q = points()[k]; burst(q[0], q[1], 7);
+      if (got.size === g.ids.length) win(); else $('hint').textContent = `${g.hint} (${got.size} de ${g.ids.length})`
+    }
+    btn.onclick = () => {
+      if (busy) return; busy = true; panel.classList.add('fade'); warp = performance.now();
+      const next = (i + 1) % scenes.length;
+      changeMusic(next === scenes.length - 1 ? 'hearbeat.mp3' : 'cancion.mp3');
+      setTimeout(() => { i = (i + 1) % scenes.length; hearts = []; show(); panel.classList.remove('fade'); busy = false }, still ? 200 : 1400)
+    };
+    cv.addEventListener('pointerdown', e => {
+      const x = e.clientX, y = e.clientY, g = scenes[i].game;
+      if (busy) return;
+      if (solved) { burst(x, y, 8); return }
+      cv.setPointerCapture(e.pointerId);
+      const P = points(), d = k => Math.hypot(P[k][0] - x, P[k][1] - y);
+      if (g.type === 'tap') { const k = g.ids.filter(k => !got.has(k)).sort((a, b) => d(a) - d(b))[0]; if (d(k) < 44) tap(k) }
+      else if (g.type === 'drag') { if (d(4) < 70) drag = { x, y, p: prog2 } }
+      else { const o = geo(); if (Math.hypot(x - o.cx, y - o.cy) < o.R * 1.2) holding = true }
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!drag) return; const { R } = geo(), vx = -.8 * R, vy = -.75 * R;
+      prog2 = Math.max(0, Math.min(1, drag.p + ((e.clientX - drag.x) * vx + (e.clientY - drag.y) * vy) / (vx * vx + vy * vy))); if (prog2 > .88) win()
+    });
+    for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { drag = null; holding = false });
+    cv.addEventListener('contextmenu', e => e.preventDefault());
+    addEventListener('keydown', e => {
+      if (solved || busy || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); const g = scenes[i].game;
+      if (g.type === 'tap') tap(g.ids.find(k => !got.has(k))); else win()
+    });
+
+    function glow(x, y, r, col) { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'transparent'); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill() }
+    function planet(x, y, r, a) {
+      c.save(); c.globalAlpha = a; glow(x, y, r * 1.7, 'rgba(255,120,190,.45)');
+      const ring = (from, to) => { c.save(); c.translate(x, y); c.rotate(-.32); for (const [k, w, o] of [[1.5, .1, .75], [1.68, .04, .5]]) { c.strokeStyle = `rgba(255,214,236,${o})`; c.lineWidth = r * w; c.beginPath(); c.ellipse(0, 0, r * k, r * k * .27, 0, from, to); c.stroke() } c.restore() };
+      ring(Math.PI, Math.PI * 2);
+      c.save(); c.beginPath(); c.arc(x, y, r, 0, 7); c.clip();
+      const g = c.createRadialGradient(x - r * .4, y - r * .45, r * .1, x, y, r * 1.15); g.addColorStop(0, '#ffd3ea'); g.addColorStop(.45, '#f075b5'); g.addColorStop(1, '#5a1c5e'); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r);
+      c.translate(x, y); c.rotate(-.32); c.fillStyle = 'rgba(255,230,245,.14)'; for (const [yy, h] of [[-.55, .1], [-.15, .18], [.35, .07], [.6, .12]]) c.fillRect(-r, yy * r, 2 * r, h * r); c.restore();
+      ring(0, Math.PI); c.restore()
+    }
+
+    function frame(now) {
+      const dt = Math.min(.05, (now - last) / 1000); last = now;
+      if (!solved && scenes[i].final) { prog2 = Math.max(0, Math.min(1, prog2 + (holding ? dt / 2.5 : -dt))); if (prog2 >= 1) win() }
+      const s = scenes[i], t = (now - start) / 1000, w = (now - warp) / 1400, speed = still ? 0 : (warp && w < 1 ? Math.sin(w * Math.PI) * .025 : 0) + .00025;
+      c.fillStyle = '#0b0824'; c.fillRect(0, 0, W, H);
+      glow(W * .15, H * .2, Math.max(W, H) * .55, 'rgba(88,50,160,.30)'); glow(W * .9, H * .7, Math.max(W, H) * .5, 'rgba(190,60,140,.18)');
+      for (const p of stars) {
+        const oz = p.z; p.z -= speed; if (p.z < .05) { p.z = 1; p.x = Math.random() * 2 - 1; p.y = Math.random() * 2 - 1 }
+        const X = W / 2 + p.x / p.z * W * .4, Y = H / 2 + p.y / p.z * H * .4, a = .35 + .55 * Math.abs(Math.sin(now / 900 * (still ? 0 : 1) + p.s * 9));
+        c.globalAlpha = a;
+        if (speed > .002 && oz > p.z) { c.strokeStyle = '#ffe6f5'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(W / 2 + p.x / (p.z + speed * 4) * W * .4, H / 2 + p.y / (p.z + speed * 4) * H * .4); c.lineTo(X, Y); c.stroke() }
+        else { c.fillStyle = '#fff'; c.fillRect(X, Y, p.s * 1.8 + .4, p.s * 1.8 + .4) }
+      }
+      c.globalAlpha = 1;
+      const { top, cx, cy, R } = geo();
+      const vis = busy ? Math.max(0, 1 - w * 3) : 1;
+      if (s.p.length) {
+        c.save(); c.globalAlpha = vis;
+        if (s.river) { c.save(); c.translate(cx, cy); c.rotate(-.75); for (let k = 0; k < 3; k++) { c.save(); c.scale(1, .13 + k * .06); glow(0, 0, R * 1.7, 'rgba(180,200,255,.16)'); c.restore() } c.restore() }
+        if (s.final) planet(cx + R * .12, cy - R * .08, R * .64, vis * Math.min(1, t / 2.5) * .92);
+        const beat = s.final && !still && (solved || holding) ? 1 + .05 * Math.max(0, Math.sin(now / (solved ? 220 : 130))) ** 3 : 1;
+        const P = points().map(([x, y]) => [cx + (x - cx) * beat, cy + (y - cy) * beat]), prog = still ? 99 : Math.max(0, t - .4) * (s.final ? 6 : 2.6);
+        c.strokeStyle = s.final ? '#ffd0e8' : '#cdb9e8'; c.lineWidth = s.final ? 2.4 : 1.4; c.shadowColor = '#ff8fc7'; c.shadowBlur = 10;
+        s.l.forEach(([a, b], k) => { const f = Math.min(1, prog - k); if (f <= 0) return; c.beginPath(); c.moveTo(...P[a]); c.lineTo(P[a][0] + (P[b][0] - P[a][0]) * f, P[a][1] + (P[b][1] - P[a][1]) * f); c.stroke() });
+        if (s.final && !solved && prog2 > 0) { c.lineWidth = 6; c.strokeStyle = '#ff4fa3'; c.beginPath(); c.moveTo(...P[0]); const n = prog2 * P.length; for (let k = 1; k <= n; k++)c.lineTo(...P[k % P.length]); c.stroke() }
+        if (s.river && solved) { c.setLineDash([4, 6]); c.strokeStyle = '#ff8fc7'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(...P[0]); c.lineTo(...P[4]); c.stroke(); c.setLineDash([]) }
+        c.shadowBlur = 0;
+        P.forEach(([x, y], k) => {
+          const big = s.big && s.big.includes(k), r = (big ? 7 : 3.5) + (still ? 0 : Math.sin(now / 400 + k) * .8); const g = s.game, lit = got.has(k); glow(x, y, r * (lit ? 7 : 4), lit ? 'rgba(255,90,170,.9)' : 'rgba(255,190,225,.7)'); c.fillStyle = lit ? '#ffe3a8' : '#fff'; c.beginPath(); c.arc(x, y, lit ? r * 1.6 : r, 0, 7); c.fill();
+          if (!solved && g && ((g.type === 'tap' && g.ids.includes(k) && !lit) || (g.type === 'drag' && k === 4))) { const q = still ? .5 : (now / 900 + k * .2) % 1; c.strokeStyle = `rgba(255,227,168,${1 - q})`; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 8 + q * 18, 0, 7); c.stroke() }
+        });
+        c.restore();
+        if (s.final && solved && !still && Math.random() < .12) hearts.push({ x: Math.random() * W, y: top + 20, vx: (Math.random() - .5) * .5, vy: -.6 - Math.random(), a: 1, s: 10 + Math.random() * 14 });
+      } else { planet(cx, cy, R * .12, vis * .8) }
+      hearts = hearts.filter(h => h.a > 0);
+      for (const h of hearts) { h.x += h.vx; h.y += h.vy; h.a -= .006; c.globalAlpha = Math.max(0, h.a); c.fillStyle = '#ff8fc7'; c.font = h.s + 'px serif'; c.fillText('♥︎', h.x, h.y) }
+      c.globalAlpha = 1; requestAnimationFrame(frame)
+    }
+    show(); requestAnimationFrame(frame);
+  </script>
+
+</body>
+
+</html>
